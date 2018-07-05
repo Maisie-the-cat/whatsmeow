@@ -52,14 +52,23 @@ func main() {
 	//Add handler
 	wac.AddHandler(&waHandler{})
 
+	err = login(wac)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error logging in: %v\n", err)
+		return
+	}
+
+	<-time.After(5 * time.Minute)
+}
+
+func login(wac *whatsapp.Conn) error {
 	//load saved session
 	session, err := readSession()
 	if err == nil {
 		//restore session
 		session, err = wac.RestoreSession(session)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "restoring failed: %v\n", err)
-			return
+			return fmt.Errorf("restoring failed: %v\n", err)
 		}
 	} else {
 		//no saved session -> regular login
@@ -70,18 +79,18 @@ func main() {
 		}()
 		session, err = wac.Login(qr)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error during login: %v\n", err)
+			return fmt.Errorf("error during login: %v\n", err)
 		}
 	}
 
 	//save session
 	err = writeSession(session)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error saving session: %v\n", err)
+		return fmt.Errorf("error saving session: %v\n", err)
 	}
-
-	<-time.After(5 * time.Minute)
+	return nil
 }
+
 func readSession() (whatsapp.Session, error) {
 	session := whatsapp.Session{}
 	file, err := os.Open(os.TempDir() + "/whatsappSession.gob")
